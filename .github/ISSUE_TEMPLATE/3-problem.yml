@@ -1,0 +1,43 @@
+name: 설치·동작 문제 / Install or runtime problem
+description: 설치가 안 되거나, hook이 돌지 않거나, 오류가 난 경우. / Installation fails, the hook does not run, or something errors.
+title: "[problem] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 무슨 일이 있었나요 / What happened
+      description: 한 일, 기대한 결과, 실제 결과. / What you did, what you expected, what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: aeg doctor --hooks 출력 (선택) / aeg doctor --hooks output (optional)
+      description: 프로젝트 폴더에서 실행합니다. 읽기만 하고 아무것도 바꾸지 않습니다. 개인 경로가 보이면 지워 주세요. / Run it in the project folder. It only reads and changes nothing. Remove private paths if any show.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: 장승 버전 / Jangseung version
+      description: "`python -m pip show jangseung`의 Version"
+      placeholder: 0.3.3
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: 호스트, 운영체제, Python / Host, operating system, Python
+      placeholder: Codex CLI 0.50, Ubuntu 24.04, Python 3.12
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: 설치 방식 / How it was installed
+      options:
+        - pip + aeg install
+        - Claude Code 플러그인 / plugin
+        - 소스에서 / From source
+    validations:
+      required: true

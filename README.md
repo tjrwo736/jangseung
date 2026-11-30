@@ -518,6 +518,10 @@ Windows에서 `aeg install`로 등록한 hook과 플러그인 hook은 0.3.1부�
 
 이 프로젝트는 Claude Code와 Codex를 사용해 개발했습니다. 모든 판정 로직은 실제 Claude Code / Codex 환경에서 반복 검증했으며, README에 적은 지원 범위와 한계는 그 실측 결과를 그대로 반영합니다.
 
+## 의견 보내기
+
+장승은 사용 정보를 어디에도 보내지 않습니다. 그래서 알려 주시지 않으면 무엇이 불편한지 알 방법이 없습니다. 평소 작업이 막혔거나, 설치가 안 됐거나, 쓰다가 그만뒀다면 [이슈](https://github.com/tjrwo736/jangseung/issues/new/choose)로 알려 주세요. 한 줄이어도 됩니다.
+
 ## 보안 문제 신고
 
 취약점은 공개 이슈에 적지 말고 [보안 정책](https://github.com/tjrwo736/jangseung/blob/main/SECURITY.md)에 적힌 방법으로 알려 주세요.

@@ -519,6 +519,10 @@ Since 0.2.0, the reason returned to the host when blocking or asking starts with
 
 This project was developed using Claude Code and Codex. All decision logic was verified repeatedly in real Claude Code / Codex environments, and the support scope and limits written in the README reflect those measured results as they are.
 
+## Feedback
+
+Jangseung sends no usage data anywhere, so we only learn what gets in the way when someone tells us. If ordinary work was blocked, installation failed, or you stopped using it, open an [issue](https://github.com/tjrwo736/jangseung/issues/new/choose). One line is enough.
+
 ## Reporting security issues
 
 Do not write vulnerabilities in public issues; report them by the method described in the [security policy](https://github.com/tjrwo736/jangseung/blob/main/SECURITY.md).

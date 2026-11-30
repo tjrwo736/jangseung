@@ -1,0 +1,54 @@
+name: 막지 않아도 될 것을 막았어요 / Blocked or asked when it should not have
+description: 평소 작업이 차단되거나 확인 요청을 받은 경우. / Ordinary work was denied or needed confirmation.
+title: "[blocked] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        반대의 경우(막아야 할 것이 실행됨)는 공개 이슈가 아니라 [비공개 신고](https://github.com/tjrwo736/jangseung/security/advisories/new)로 알려 주세요.
+        For the opposite case (something ran that should have been stopped), use a [private report](https://github.com/tjrwo736/jangseung/security/advisories/new) instead of a public issue.
+
+        실제 비밀 값, 토큰, 사내 경로는 지우고 적어 주세요. / Remove real secrets, tokens and private paths.
+  - type: textarea
+    id: call
+    attributes:
+      label: 무엇을 하려고 했나요 / What was the agent trying to do
+      description: 명령이나 도구 호출. 민감한 부분은 바꿔 적어도 됩니다. / The command or tool call. Replace anything sensitive.
+      placeholder: "Bash: pytest tests/unit -q"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: 결과 / Result
+      options:
+        - 차단됨 (deny)
+        - 확인 요청 (ask)
+        - 잘 모르겠음 / Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: explain
+    attributes:
+      label: aeg explain 출력 (선택) / aeg explain output (optional)
+      description: |
+        프로젝트 폴더에서 같은 명령으로 실행합니다. 명령을 실제로 실행하지 않고, 출력에 명령·경로·파일 내용이 들어가지 않습니다.
+        Run it in the project folder with the same command. It does not run the command, and its output holds no command, path or file content.
+        `aeg explain --command "<command>" --substrate claude-code` (Codex: `--substrate codex`)
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: 장승 버전 / Jangseung version
+      description: "`python -m pip show jangseung`의 Version"
+      placeholder: 0.3.3
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: 호스트와 운영체제 / Host and operating system
+      placeholder: Claude Code 2.1, Windows 11
+    validations:
+      required: true
