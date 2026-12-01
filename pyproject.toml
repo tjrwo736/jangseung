@@ -14,17 +14,32 @@ authors = [
 ]
 license = "MIT"
 license-files = ["LICENSE"]
+keywords = [
+    "claude-code", "codex", "ai-agent", "coding-agent", "agent-safety", "guardrails",
+    "hooks", "pretooluse", "security", "secrets", "policy", "audit-log",
+]
 classifiers = [
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Operating System :: OS Independent",
     "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
 ]
 
 [project.urls]
 Homepage = "https://github.com/tjrwo736/jangseung"
 Repository = "https://github.com/tjrwo736/jangseung"
 Issues = "https://github.com/tjrwo736/jangseung/issues"
+Changelog = "https://github.com/tjrwo736/jangseung/releases"
+"English README" = "https://github.com/tjrwo736/jangseung/blob/main/README.en.md"
 
 [project.scripts]
 aeg = "jangseung.cli.entry:run"

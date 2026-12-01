@@ -1,0 +1,22 @@
+name: 의견 한 줄 / Quick feedback
+description: 써 본 느낌, 불편했던 점, 쓰다가 그만둔 이유. 한 줄이어도 됩니다. / What it was like to use, what got in the way, why you stopped. One line is enough.
+title: "[feedback] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        장승은 사용 정보를 어디에도 보내지 않습니다. 그래서 여기에 적어 주시는 것이 유일한 소식입니다.
+        Jangseung sends no usage data anywhere, so what you write here is the only news we get.
+  - type: textarea
+    id: feedback
+    attributes:
+      label: 의견 / Feedback
+      description: 형식은 자유입니다. 한국어나 영어 어느 쪽이든 좋습니다. / Any form, in Korean or English.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: 사용 환경 (선택) / Setup (optional)
+      description: 호스트와 운영체제. / Host and operating system.
+      placeholder: Claude Code 2.1, Windows 11
