@@ -205,6 +205,13 @@ def main(argv: list[str] | None = None) -> int:
     allow_once_parser.add_argument("--status", action="store_true", help="show how many approvals are pending")
     allow_once_parser.add_argument("--tool", choices=("Bash", "PowerShell"), default="Bash",
                                    help="the shell tool the agent will use (default: Bash; Codex always uses Bash)")
+    resident_parser = subparsers.add_parser(
+        "resident",
+        help="show or stop the resident judging process that answers hook calls (Windows)",
+    )
+    resident_subparsers = resident_parser.add_subparsers(dest="resident_command", required=True)
+    resident_subparsers.add_parser("status", help="list resident judging processes of this user")
+    resident_subparsers.add_parser("stop", help="ask them to stop; hook calls are then judged directly")
     policy_parser = subparsers.add_parser(
         "policy",
         help="show or extend the user-owned approvals for this project (run by a person, not an agent)",
@@ -293,6 +300,10 @@ def main(argv: list[str] | None = None) -> int:
             mcp_tools=args.policy_mcp_tools,
             assume_yes=args.yes,
         )
+    if args.command == "resident":
+        from jangseung.cli.resident import cmd_resident
+
+        return cmd_resident(args.resident_command, stdout=sys.stdout)
     if args.command == "install":
         return cmd_install(
             Path(args.path) if args.path else Path.cwd(),

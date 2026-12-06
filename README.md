@@ -308,6 +308,8 @@ git show HEAD
 
 PowerShell에서는 `Get-Content`(`gc`, `cat`, `type`), `Get-ChildItem`(`gci`, `dir`, `ls`), `Test-Path`, `Get-Location`, `Select-String`과 `Select-Object` 출력 pipeline, 위의 읽기 전용 `git`을 지원합니다. 이 제한된 읽기는 Codex가 tool name을 `Bash`로 전달하는 경우에도 판정합니다.
 
+0.3.5부터 `find`(이름 나열만: `-name`, `-type`, `-maxdepth` 등), `stat`, `file`, `du`, `tree`, `df`, `basename`, `dirname`, `realpath`, `sort`, `uniq`, `cut`, `nl`, `tac`, `diff`(파일 두 개), `cmp`, `git --version`, `command -V`, `whereis`도 허용합니다. 각 명령은 정해 둔 스위치만 받습니다. 파일을 쓰거나 다른 프로그램을 실행하는 형태(`find -delete`, `find -exec`, `sort -o`, `uniq 입력 출력`, `tree -o`, `diff -r`)는 여기에 들지 않습니다. 내용을 읽는 명령은 `cat`과 같은 경로 검사를 받고, `stat`·`find`처럼 이름과 속성만 보는 명령은 `ls`와 같은 검사를 받습니다. 이 프로그램들이 PATH에서 프로젝트 밖에 있을 때만 허용합니다.
+
 비밀 파일, `.aeg`, 프로젝트 밖 경로의 내용을 읽으면 deny합니다. 작업 폴더가 프로젝트 밖이면 경로를 적지 않은 `git status`, `ls` 같은 명령도 deny합니다 (0.1.8부터). wildcard·디렉터리 내용 검색, 검색어 자리까지 포함한 따옴표 없는 `*`, `?`, `[`, `Get-ChildItem`에서 `Select-String`으로 넘기는 파일 검색, 유니코드 공백이나 기울어진 따옴표, 파일이 없는 경로, 변수/명령 치환, 중첩 셸, 리다이렉트, 미지원 옵션은 이 읽기 문법의 자동 허용 대상에서 제외합니다. `git`은 `-c`, `-C`, `--output`, `--ext-diff`를 쓰면 자동 허용하지 않습니다. `sed`는 숫자 행 범위의 `p` 출력만 지원하고, `rg`는 환경 설정이 외부 프로그램 실행 옵션을 끼워 넣지 않도록 `--no-config`를 요구합니다. 제한된 실행 명령의 `default` 모드 호스트 위임 외에 미분류 작업은 Claude Code에서 확인 요청, Codex에서 차단됩니다. 명령 이름에 해당하는 표준 도구를 전제로 하며, 임의로 바꾼 실행 파일이나 셸 함수의 내부 동작까지 검증하지는 않습니다.
 
 ### 여러 명령과 상태 명령 (0.3.0부터)
@@ -502,6 +504,8 @@ hook ledger의 hash chain은 중간 레코드의 변경·삭제를 탐지하기 
 판정은 결정론적입니다 — 같은 입력, 같은 파일시스템 상태, 같은 세션 표시(`.aeg/session_marks.json`)에는 같은 결과가 나옵니다.
 
 Windows에서 `aeg install`로 등록한 hook과 플러그인 hook은 0.3.1부터 판정 코드를 불러 둔 상주 판정 프로세스에 판정을 맡깁니다. 같은 판정 코드를 깨어 있게 둔 것이라 판정은 같습니다. 호출마다 그 호출의 인자, 작업 폴더, 환경 변수, 입력으로 판정하고, 코드가 디스크에서 바뀌면 답하지 않고 끝납니다. 상주 프로세스가 없거나, 키를 증명하지 못하거나, 늦으면 hook이 직접 판정합니다. 파이프는 현재 사용자만 열 수 있고, 15분 동안 호출이 없으면 끝납니다. hook 환경에 `JANGSEUNG_RESIDENT=off`를 두면 끕니다. 규칙과 남는 위험은 [0.3.1 릴리스 노트](docs/release_0.3.1.md)와 [잔여 위험 RR-17, RR-18](docs/residual_risk.md)에 있습니다.
+
+0.3.5부터 `aeg resident status`로 상주 판정 프로세스를 볼 수 있고 `aeg resident stop`으로 멈출 수 있습니다. 멈춰도 보호는 그대로입니다. 다음 호출은 hook이 직접 판정하고 새 프로세스를 띄웁니다. 0.3.1~0.3.4가 띄운 프로세스는 정지 요청을 받지 않으며, 15분 동안 호출이 없으면 스스로 끝납니다.
 
 0.2.0의 제한된 실행 명령은 Claude Code `default`에서 위의 예외대로 호스트 승인 정책에 맡깁니다. 이는 [Claude Code hook 계약](https://code.claude.com/docs/en/hooks)의 permission decision 생략이며, `allow`나 wire 값 `defer`를 보내는 것이 아닙니다.
 

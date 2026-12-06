@@ -527,3 +527,57 @@ def test_a_session_start_starts_it_before_the_first_tool_call(setup):
     payload = _payload("Bash", {"command": "ls"}, setup.project)
     assert setup.ask(payload) is not None
     assert setup.ready() == pid
+
+
+# --- 0.3.5: ``aeg resident status`` and ``aeg resident stop``
+
+
+def _resident_command(setup, action: str) -> tuple[int, str]:
+    script = (
+        "import sys; sys.path.insert(0, sys.argv[1]); "
+        "from jangseung.cli.resident import cmd_resident; "
+        "raise SystemExit(cmd_resident(sys.argv[2], stdout=sys.stdout))"
+    )
+    done = subprocess.run([sys.executable, "-I", "-S", "-c", script, str(setup.home), action],
+                          capture_output=True, text=True, env=setup.env(), timeout=60)
+    return done.returncode, done.stdout
+
+
+@windows_only
+def test_a_person_can_see_and_stop_the_resident_process(setup):
+    payload = _payload("Bash", {"command": "ls"}, setup.project)
+    assert _resident_command(setup, "status") == (0, "No resident judging process is running.\n")
+    direct = setup.call(payload)
+    pid = setup.ready()
+    code, text = _resident_command(setup, "status")
+    assert code == 0 and f"pid {pid}  answering" in text
+    code, text = _resident_command(setup, "stop")
+    assert code == 0 and f"pid {pid}  stopped" in text
+    deadline = time.monotonic() + 10
+    while _alive(pid) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not _alive(pid) and setup.key() is None
+    # Stopping weakens nothing: the next call is judged directly, with the same answer, and starts a new process.
+    assert setup.call(payload)[:2] == direct[:2]
+    assert setup.ready(not_pid=pid) != pid
+
+
+@windows_only
+def test_a_stop_request_for_another_identity_is_declined(setup):
+    payload = _payload("Bash", {"command": "ls"}, setup.project)
+    setup.call(payload)
+    pid = setup.ready()
+    pipe, key, _ = _resident._read_key(str(setup.key()))
+    empty = b""
+    body = _resident._pack(b"stop", b"0" * 32, empty, empty, empty, empty, empty, empty, empty)
+    status, _ = _resident._exchange(pipe, key, body)
+    assert status == _resident._DECLINED and _alive(pid)
+    assert setup.ask(payload) is not None
+
+
+def test_the_resident_commands_say_so_on_other_systems(monkeypatch, capsys):
+    from jangseung.cli import resident
+
+    monkeypatch.setattr(resident.sys, "platform", "linux")
+    assert resident.cmd_resident("stop", stdout=sys.stdout) == 0
+    assert "Windows only" in capsys.readouterr().out

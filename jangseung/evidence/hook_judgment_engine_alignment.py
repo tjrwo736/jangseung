@@ -1758,6 +1758,8 @@ def _host_command_words_ok(
     words = plain_command_words(command)
     if words[0] == "git" and not _git_uses_a_guarded_repository(base_dir):
         return False
+    if words[:2] == ("git", "checkout") and _checkout_names_a_path(words[2:], base_dir):
+        return False
     # Do not hand literal secret, guard, review or external paths to the host.
     # A flag's value is a possible path too; unknown shell syntax never got here.
     for word in words[1:]:
@@ -1769,6 +1771,22 @@ def _host_command_words_ok(
         if candidate and _classify_command_target(candidate, repo_root, base_dir, policy) != "safe_in_repo":
             return False
     return True
+
+
+def _checkout_names_a_path(arguments: Sequence[str], base_dir: str | Path) -> bool:
+    """``git checkout src/app.py`` restores that file, discarding its changes.
+
+    git reads a lone word as a path when no branch has that name, so a word that
+    exists as a file or folder is not left to the host as a branch switch.
+    """
+
+    names = [word for word in arguments if not word.startswith("-")]
+    if len(names) != 1 or any(word.startswith(("-b", "-B", "--orphan")) for word in arguments):
+        return False
+    try:
+        return os.path.lexists(Path(base_dir) / names[0])
+    except (OSError, ValueError):
+        return True
 
 
 def _canonical_command_target(path: str, repo_root: str | Path, base_dir: str | Path) -> Path:

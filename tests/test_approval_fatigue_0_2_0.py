@@ -75,7 +75,7 @@ def test_codex_default_still_denies(project):
 
 
 @pytest.mark.parametrize("command", [
-    "grep -rn x .", "rg x", "find .", "sed -i s/x/y/ notes.txt", "git grep x",
+    "grep -rn x .", "rg x", "find . -exec cat {} +", "sed -i s/x/y/ notes.txt", "git grep x",
     "git log --follow -p README.md", "git diff src .",
     "unknown-reader README.md", "bash src/app.py", "env pytest", "python -c 'print(1)'",
     "pytest && cat .env", "pytest | cat", "pytest > notes.txt", "pytest $(cat .env)",

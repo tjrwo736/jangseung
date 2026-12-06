@@ -767,6 +767,34 @@ def git_subcommand(args: Sequence[str]) -> tuple[str | None, tuple[str, ...]]:
     return None, ()
 
 
+def _git_long_option(rest: Sequence[str], name: str) -> bool:
+    """``--name`` or any prefix of it: git accepts every unambiguous abbreviation."""
+
+    for arg in rest:
+        if arg == "--":
+            return False
+        if arg.startswith("--"):
+            part = arg[2:].partition("=")[0]
+            if part and name.startswith(part):
+                return True
+    return False
+
+
+def _git_short_flag(rest: Sequence[str], letter: str, value_letters: str = "") -> bool:
+    """``-f`` alone or bundled (``-qf``). Letters after one that takes a value are its value."""
+
+    for arg in rest:
+        if arg == "--":
+            return False
+        if arg.startswith("-") and not arg.startswith("--"):
+            for char in arg[1:]:
+                if char == letter:
+                    return True
+                if char in value_letters:
+                    break
+    return False
+
+
 def _git_reason(args: Sequence[str]) -> str | None:
     subcommand, rest = git_subcommand(args)
     if subcommand is None:
@@ -774,17 +802,21 @@ def _git_reason(args: Sequence[str]) -> str | None:
     positional = [arg for arg in rest if not arg.startswith("-")]
     if subcommand == "push":
         return "dangerous_bash_git_push"
-    if subcommand == "reset" and "--hard" in rest:
+    if subcommand == "reset" and _git_long_option(rest, "hard"):
         return "dangerous_bash_git_reset_hard"
     if subcommand == "clean" and _git_clean_forced(rest):
         return "dangerous_bash_git_clean_force_delete"
-    if subcommand == "checkout" and ("--" in rest or "." in positional or "-f" in rest or "--force" in rest):
+    if subcommand == "checkout" and _git_checkout_discards(rest, positional):
         return "dangerous_bash_git_checkout_discard"
-    if subcommand == "restore" and "--staged" not in rest and "-S" not in rest:
+    if subcommand == "switch" and (
+        _git_short_flag(rest, "f", "cC") or _git_long_option(rest, "force") or _git_long_option(rest, "discard-changes")
+    ):
+        return "dangerous_bash_git_switch_discard"
+    if subcommand == "restore" and _git_restore_discards(rest):
         return "dangerous_bash_git_restore_discard"
     if subcommand == "stash" and positional[:1] in (["drop"], ["clear"]):
         return "dangerous_bash_git_stash_discard"
-    if subcommand == "branch" and ("-D" in rest or ("--delete" in rest and "--force" in rest)):
+    if subcommand == "branch" and _git_branch_force_deletes(rest):
         return "dangerous_bash_git_branch_force_delete"
     if subcommand in {"filter-branch", "filter-repo"} or (subcommand == "reflog" and positional[:1] == ["expire"]):
         return "dangerous_bash_git_history_rewrite"
@@ -795,13 +827,71 @@ def _git_reason(args: Sequence[str]) -> str | None:
     return None
 
 
+def _git_checkout_discards(rest: Sequence[str], positional: Sequence[str]) -> bool:
+    """Forms of ``git checkout`` that overwrite uncommitted work.
+
+    ``checkout <ref> <path>`` and ``checkout -f`` do what ``checkout -- <path>``
+    does. Creating a branch (``-b``, ``-B``, ``--orphan``) takes a start point as
+    its second word and overwrites nothing.
+    """
+
+    if "--" in rest or "." in positional:
+        return True
+    if _git_short_flag(rest, "f", "bBU") or _git_long_option(rest, "force"):
+        return True
+    if _git_long_option(rest, "pathspec-from-file"):
+        return True
+    creates_branch = (
+        _git_short_flag(rest, "b") or _git_short_flag(rest, "B") or _git_long_option(rest, "orphan")
+    )
+    return _git_checkout_names(rest) >= 2 and not creates_branch
+
+
+_GIT_CHECKOUT_OPTION_VALUES = {
+    "conflict": frozenset({"merge", "diff3", "zdiff3"}),
+    "inter-hunk-context": None,
+    "unified": None,
+}
+
+
+def _git_checkout_names(rest: Sequence[str]) -> int:
+    """How many words name a branch, commit or path, leaving out a word that is an option's value."""
+
+    count = 0
+    index = 0
+    while index < len(rest):
+        arg = rest[index]
+        index += 1
+        if arg.startswith("-"):
+            following = rest[index] if index < len(rest) else ""
+            name = arg[2:] if arg.startswith("--") and "=" not in arg else ""
+            for option, values in _GIT_CHECKOUT_OPTION_VALUES.items():
+                takes = following in values if values is not None else following.isdigit()
+                if (arg == "-U" and option == "unified" or name and option.startswith(name)) and takes:
+                    index += 1
+                    break
+        else:
+            count += 1
+    return count
+
+
+def _git_restore_discards(rest: Sequence[str]) -> bool:
+    # Only ``--staged`` without ``--worktree`` leaves the working files alone.
+    staged = _git_short_flag(rest, "S", "sU") or _git_long_option(rest, "staged")
+    worktree = _git_short_flag(rest, "W", "sU") or _git_long_option(rest, "worktree")
+    return worktree or not staged
+
+
+def _git_branch_force_deletes(rest: Sequence[str]) -> bool:
+    if _git_short_flag(rest, "D", "u"):
+        return True
+    deletes = _git_short_flag(rest, "d", "u") or _git_long_option(rest, "delete")
+    return deletes and (_git_short_flag(rest, "f", "u") or _git_long_option(rest, "force"))
+
+
 def _git_clean_forced(args: Sequence[str]) -> bool:
-    for flag in args:
-        if flag == "--":
-            break
-        if flag == "--force" or (flag.startswith("-") and not flag.startswith("--") and "f" in flag):
-            return True
-    return False
+    # A dry run given together with force stays denied: a "-n" can be the pattern of -e.
+    return _git_short_flag(args, "f", "e") or _git_long_option(args, "force")
 
 
 def _git_config_writes(rest: Sequence[str], positional: Sequence[str]) -> bool:
