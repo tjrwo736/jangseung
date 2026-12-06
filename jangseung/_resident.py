@@ -54,6 +54,7 @@ _SPAWN_GRACE_SECONDS = 15.0
 _FAILURE_PAUSE_SECONDS = 600.0
 _ANSWERED = 0
 _DECLINED = 1
+_STOPPING = 2  # the answer to a "stop" request (0.3.5); older processes decline it
 _OFF_VALUES = ("0", "off", "false", "no")
 
 # Windows API values.
@@ -202,14 +203,21 @@ def _plan(launcher) -> bool:
     if os.environ.get(OFF_VARIABLE, "").strip().lower() in _OFF_VALUES:
         return False
     options = _interpreter_options()
-    base = os.environ.get("LOCALAPPDATA", "")
-    if options is None or not os.path.isabs(base):
+    folder = key_folder()
+    if options is None or folder is None:
         return False
     _Plan.launcher = launcher
     _Plan.options = options
     _Plan.identity = _identity(launcher, options)
-    _Plan.folder = os.path.join(base, "jangseung", "resident")
+    _Plan.folder = folder
     return True
+
+
+def key_folder():
+    """Where resident processes keep their key files, or None when that cannot be told."""
+
+    base = os.environ.get("LOCALAPPDATA", "")
+    return os.path.join(base, "jangseung", "resident") if os.path.isabs(base) else None
 
 
 def _interpreter_options():

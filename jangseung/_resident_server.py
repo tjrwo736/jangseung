@@ -26,6 +26,7 @@ from jangseung._resident import (
     _MAX_MESSAGE_BYTES,
     _PIPE_PREFIX,
     _PROOF_LABEL,
+    _STOPPING,
     _Plan,
     _digest,
     _mac,
@@ -199,6 +200,10 @@ def _answer_one(handle, key: bytes, identity: str, watch, entry) -> bool:
     binding = _digest(body)
     kind, asked, argv, cwd, environment, data, *codecs = _unpack(body, 9)
     arguments = _untext(argv).split("\0")
+    if kind == b"stop" and asked == identity.encode("ascii"):
+        # ``aeg resident stop``. Hook calls are then judged directly until one starts a new process.
+        _send(handle, key, binding, _STOPPING, _pack(b"stopping"))
+        return False
     if kind != b"judge" or asked != identity.encode("ascii") or arguments[1:2] != ["hook-run"]:
         _send(handle, key, binding, _DECLINED, _pack(b"not answered here"))
         return True

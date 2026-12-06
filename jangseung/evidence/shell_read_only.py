@@ -299,8 +299,20 @@ def _posix_read(tokens: list[str], piped: bool) -> _Reads | None:
         return _grep_read(args, piped)
     if name == "wc":
         return _wc_read(args, piped)
+    if name in _TEXT_FILTER_FLAGS:
+        return _text_filter_read(name, args, piped)
     if piped:
         return None
+    if name in _TWO_FILE_FLAGS:
+        return _two_file_read(name, args)
+    if name in _METADATA_FLAGS:
+        return _metadata_read(name, args)
+    if name == "find":
+        return _find_read(args)
+    if name in {"basename", "dirname"}:
+        # Text only: neither opens the path it is given.
+        plain = bool(args) and all(not arg.startswith("-") for arg in args)
+        return _Reads(programs=[name]) if plain else None
     if name == "pwd":
         return _Reads() if all(arg in {"-P", "-L"} for arg in args) else None
     if name == "echo":
@@ -342,7 +354,9 @@ def _posix_status_form(name: str, args: list[str]) -> _Reads | None:
         names = [arg for arg in args if arg != "-a"]
         return _Reads() if names and all(_PROGRAM_NAME.fullmatch(arg) for arg in names) else None
     if name == "command":
-        return _Reads() if len(args) == 2 and args[0] == "-v" and _PROGRAM_NAME.fullmatch(args[1]) else None
+        return _Reads() if len(args) == 2 and args[0] in {"-v", "-V"} and _PROGRAM_NAME.fullmatch(args[1]) else None
+    if name == "whereis":
+        return _Reads() if args and all(_PROGRAM_NAME.fullmatch(arg) for arg in args) else None
     if name == "cd":
         # The folder is judged like any listed path. A shell that has CDPATH set may
         # enter another folder; the host then reports that folder on the next call.
@@ -469,6 +483,132 @@ def _posix_content_read(name: str, args: list[str], piped: bool) -> _Reads | Non
     return _Reads(files=paths)
 
 
+# More read-only programs (0.3.5). Each is allowed only with the switches listed here,
+# so a form that writes (``sort -o``, ``uniq in out``, ``tree -o``, ``find -delete``)
+# or runs something (``find -exec``, ``sort --compress-program``) never fits. The
+# name Bash can hide PowerShell (Codex on Windows), where ``sort`` and ``diff`` are
+# aliases that open no file, ``tree`` lists names, and the rest are not commands;
+# ``find`` there is a text search that needs a quoted string, which is why its
+# words may hold neither spaces nor quotes. ``type`` is left out: in PowerShell it
+# prints a file.
+_SORT_KEY = r"\d+(?:\.\d+)?[a-zA-Z]*(?:,\d+(?:\.\d+)?[a-zA-Z]*)?"
+_TEXT_FILTER_FLAGS = {
+    "sort": re.compile(
+        rf"-[bcCdfghinMrRsuV]+|-k{_SORT_KEY}|-t."
+        r"|--(?:reverse|numeric-sort|unique|ignore-case|human-numeric-sort|version-sort|stable|check)"
+    ),
+    "uniq": re.compile(r"-[cdiuD]+|-[fsw]\d+|--(?:count|repeated|unique|ignore-case)"),
+    "cut": re.compile(r"-[cfb][0-9,-]+|-d.|-s|--complement"),
+    "nl": re.compile(r"-b[atn]|-n(?:ln|rn|rz)|-w\d+"),
+    "tac": re.compile(r"(?!)"),
+}
+_TEXT_FILTER_VALUE_FLAGS = {
+    "sort": {"-k": re.compile(_SORT_KEY), "-t": re.compile(r".")},
+    "uniq": dict.fromkeys(("-f", "-s", "-w"), re.compile(r"\d+")),
+    "cut": {**dict.fromkeys(("-c", "-f", "-b"), re.compile(r"[0-9,-]+")), "-d": re.compile(r".")},
+    "nl": {},
+    "tac": {},
+}
+_TWO_FILE_FLAGS = {
+    "diff": re.compile(
+        r"-[uqwbBiya]+|-U\d+|--unified(?:=\d+)?|--(?:brief|side-by-side|ignore-all-space|ignore-space-change"
+        r"|ignore-case|ignore-blank-lines|text|no-color|color(?:=(?:auto|always|never))?)"
+    ),
+    "cmp": re.compile(r"-[slb]+|--(?:silent|quiet|verbose|print-bytes)"),
+}
+_METADATA_FLAGS = {
+    "stat": re.compile(r"-[Lt]+|--(?:dereference|terse)"),
+    "file": re.compile(r"-[biL]+|--(?:brief|mime|mime-type|mime-encoding|dereference)"),
+    "du": re.compile(r"-[sahkmcxbSL]+|-d\d+|--max-depth=\d+|--(?:summarize|human-readable|all|total|apparent-size)"),
+    "tree": re.compile(r"-[adfilshDp]+|-L\d+|--(?:dirsfirst|noreport)"),
+    "df": re.compile(r"-[hHkmTaiPl]+|--(?:human-readable|all|inodes|print-type|local|portability)"),
+    "realpath": re.compile(r"-[emsq]+"),
+}
+_METADATA_VALUE_FLAGS = {"du": {"-d": re.compile(r"\d+")}, "tree": {"-L": re.compile(r"\d+")}}
+_METADATA_NEEDS_PATH = frozenset({"stat", "file", "realpath"})
+_FIND_PATH = re.compile(r"[A-Za-z0-9_./-]+")
+_FIND_WORD = re.compile(r"[A-Za-z0-9_.*?\[\]/+=,@%-]+")
+_FIND_NUMBER = re.compile(r"[+-]?\d+[a-zA-Z]?")
+_FIND_TESTS = frozenset({"-print", "-print0", "-empty", "-not", "!", "-o", "-or", "-a", "-and", "-xdev", "-mount", "-depth"})
+_FIND_VALUE_TESTS = {
+    **dict.fromkeys(("-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename"), _FIND_WORD),
+    "-type": re.compile(r"[bcdpfls](?:,[bcdpfls])*"),
+    **dict.fromkeys(("-maxdepth", "-mindepth"), re.compile(r"\d+")),
+    **dict.fromkeys(("-mtime", "-mmin", "-atime", "-amin", "-ctime", "-cmin", "-size", "-links"), _FIND_NUMBER),
+}
+
+
+def _switches_and_paths(
+    args: list[str], flags: re.Pattern[str], value_flags: dict[str, re.Pattern[str]]
+) -> list[str] | None:
+    """The path words of ``args`` when every switch is a listed one, else None."""
+
+    paths: list[str] = []
+    options = True
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        index += 1
+        if options and arg == "--":
+            options = False
+        elif options and arg.startswith("-"):
+            if arg in value_flags:
+                if index >= len(args) or not value_flags[arg].fullmatch(args[index]):
+                    return None
+                index += 1
+            elif not flags.fullmatch(arg):
+                return None
+        else:
+            paths.append(arg)
+    return paths
+
+
+def _text_filter_read(name: str, args: list[str], piped: bool) -> _Reads | None:
+    paths = _switches_and_paths(args, _TEXT_FILTER_FLAGS[name], _TEXT_FILTER_VALUE_FLAGS[name])
+    if paths is None or (not paths and not piped):
+        return None
+    if name == "uniq" and len(paths) > 1:
+        return None  # A second name is the file uniq writes.
+    return _Reads(files=paths, programs=[name])
+
+
+def _two_file_read(name: str, args: list[str]) -> _Reads | None:
+    value_flags = {"-U": re.compile(r"\d+")} if name == "diff" else {}
+    paths = _switches_and_paths(args, _TWO_FILE_FLAGS[name], value_flags)
+    if paths is None or len(paths) != 2:
+        return None
+    return _Reads(files=paths, programs=[name])
+
+
+def _metadata_read(name: str, args: list[str]) -> _Reads | None:
+    paths = _switches_and_paths(args, _METADATA_FLAGS[name], _METADATA_VALUE_FLAGS.get(name, {}))
+    if paths is None or (not paths and name in _METADATA_NEEDS_PATH):
+        return None
+    return _Reads(metadata=paths, programs=[name])
+
+
+def _find_read(args: list[str]) -> _Reads | None:
+    """``find`` that only lists names: no action that deletes, writes or runs."""
+
+    index = 0
+    paths: list[str] = []
+    while index < len(args) and not args[index].startswith("-") and args[index] != "!":
+        if not _FIND_PATH.fullmatch(args[index]):
+            return None
+        paths.append(args[index])
+        index += 1
+    while index < len(args):
+        arg = args[index]
+        index += 1
+        if arg in _FIND_TESTS:
+            continue
+        pattern = _FIND_VALUE_TESTS.get(arg)
+        if pattern is None or index >= len(args) or not pattern.fullmatch(args[index]):
+            return None
+        index += 1
+    return _Reads(metadata=paths, programs=["find"])
+
+
 def _grep_read(args: list[str], piped: bool) -> _Reads | None:
     expression: str | None = None
     paths: list[str] = []
@@ -520,6 +660,9 @@ def _ls_read(args: list[str]) -> _Reads | None:
 
 
 def _git_command_read(args: list[str]) -> _Reads | None:
+    if args == ["--version"]:
+        # Prints the version and reads no repository or configuration.
+        return _Reads(programs=["git"])
     parsed = _git_read(args)
     if parsed is not None:
         parsed.git = True
